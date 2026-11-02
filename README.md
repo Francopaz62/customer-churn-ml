@@ -74,3 +74,98 @@ Se eligió como candidato la **regresión logística con clases balanceadas**, r
 En validación detectó 287 de los 371 clientes que abandonaron y dejó 84 sin detectar. La regresión logística inicial detectó 177 y dejó 194 sin detectar. Elegir el modelo balanceado permite identificar más posibles abandonos, pero también aumenta las falsas alarmas de 95 a 293. La elección supone que contactar a un cliente que finalmente permanece tiene un costo menor que no detectar a uno que abandona. Esa prioridad de negocio debe confirmarse antes de usar el modelo en una campaña real.
 
 Estas métricas corresponden a **validación**; no son resultados del conjunto de prueba final.
+
+---
+
+## Segundo Parcial - API de inferencia
+
+En esta etapa se convirtió el modelo seleccionado en la Entrega 1 en una aplicación de inferencia mediante FastAPI.
+
+### Modelo utilizado
+
+- Modelo: `modelo_abandono_clientes`
+- Versión en MLflow Model Registry: `1`
+- Algoritmo: Regresión Logística con clases balanceadas
+- Registry: MLflow sobre DagsHub
+
+La aplicación recupera el modelo registrado desde DagsHub/MLflow al iniciar el servicio.
+
+### Instalación
+
+Se recomienda utilizar un entorno virtual:
+
+    python -m venv .venv
+    source .venv/bin/activate
+    pip install -r requirements.txt
+
+En Google Colab puede utilizarse `virtualenv` si `python -m venv` falla.
+
+### Autenticación con DagsHub
+
+La aplicación utiliza DagsHub como backend remoto de MLflow.
+
+La conexión se realiza mediante `dagshub.init()` sobre:
+
+- Owner: `Francopaz62`
+- Repository: `customer-churn-ml`
+
+Para acceder al Model Registry es necesario autenticarse en DagsHub.
+Las credenciales y tokens no deben almacenarse en el repositorio.
+
+### Ejecutar los tests
+
+    python -m pytest -v
+
+La suite incluye pruebas de `/health`, `/predict`, validación de entradas,
+estructura de respuesta, niveles de riesgo y lógica de inferencia.
+
+### Ejecutar la API
+
+    uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+### GET /health
+
+Ejemplo de respuesta:
+
+    {
+      "status": "ok",
+      "model": "modelo_abandono_clientes",
+      "model_version": "1"
+    }
+
+### POST /predict
+
+La API devuelve:
+
+- `prediction`
+- `probability`
+- `risk_level`
+- `model_version`
+
+Ejemplo:
+
+    {
+      "prediction": "CHURN",
+      "probability": 0.94,
+      "risk_level": "HIGH",
+      "model_version": "1"
+    }
+
+### Niveles de riesgo
+
+- `LOW`: probabilidad menor a 0.30
+- `MEDIUM`: probabilidad entre 0.30 y 0.59
+- `HIGH`: probabilidad igual o mayor a 0.60
+
+### Validación con Pydantic
+
+Los contratos de entrada y salida están implementados con Pydantic.
+Las entradas categóricas inválidas producen una respuesta HTTP `422`.
+
+### Swagger / OpenAPI
+
+Con la API en ejecución:
+
+- Swagger: http://localhost:8000/docs
+- OpenAPI: http://localhost:8000/openapi.json
+

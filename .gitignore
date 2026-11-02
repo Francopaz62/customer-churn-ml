@@ -220,3 +220,6 @@ __marimo__/
 # MLflow local (los runs oficiales van a DagsHub)
 mlruns/
 mlflow.db
+
+.venv/
+*.pyc
