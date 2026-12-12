@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!app/
+!app/**
+!src/
+!src/**
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
