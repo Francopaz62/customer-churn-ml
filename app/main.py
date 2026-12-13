@@ -1,6 +1,7 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from time import perf_counter
 
 import dagshub
 import mlflow.sklearn
@@ -44,8 +45,30 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+@app.middleware("http")
+async def registrar_solicitud(request: Request, call_next):
+    ruta = request.url.path
+    if ruta not in {"/health", "/predict"}:
+        return await call_next(request)
 
+    inicio = perf_counter()
+    codigo = 500
+
+    try:
+        respuesta = await call_next(request)
+        codigo = respuesta.status_code
+        return respuesta
+    finally:
+        duracion_ms = (perf_counter() - inicio) * 1000
+        logging.getLogger("uvicorn.error").info(
+            "solicitud metodo=%s ruta=%s estado=%s duracion_ms=%.1f",
+            request.method,
+            ruta,
+            codigo,
+            duracion_ms,
+        )
 @app.get("/health")
+
 def health(request: Request):
     if request.app.state.model is None:
         raise HTTPException(status_code=503, detail="El modelo no está disponible")
