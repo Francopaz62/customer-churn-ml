@@ -1,8 +1,21 @@
 services:
   api:
     build: .
-    image: "${CHURN_IMAGE:-customer-churn-api:local}"
+    image: "${CHURN_IMAGE:-ghcr.io/francopaz62/customer-churn-ml:v1.0.0}"
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       DAGSHUB_USER_TOKEN: "${DAGSHUB_USER_TOKEN:?Falta configurar el token de DagsHub}"
+      MODEL_NAME: "${MODEL_NAME:-modelo_abandono_clientes}"
+      MODEL_VERSION: "${MODEL_VERSION:-1}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
