@@ -9,6 +9,7 @@ from time import perf_counter
 import dagshub
 import mlflow.sklearn
 from fastapi import FastAPI, HTTPException, Request
+from mlflow import MlflowClient
 
 from app.schemas import CustomerInput, PredictionResponse
 from src.inference.predict import predict_customer
@@ -17,6 +18,8 @@ from src.inference.predict import predict_customer
 MODEL_NAME = os.getenv("MODEL_NAME", "modelo_abandono_clientes")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "1")
 MODEL_URI = f"models:/{MODEL_NAME}/{MODEL_VERSION}"
+# SHA del commit con que se construyó la imagen (build-arg GIT_SHA del Dockerfile).
+IMAGE_VERSION = os.getenv("IMAGE_VERSION") or None
 
 # request_id de la solicitud en curso; "-" fuera de una solicitud (arranque).
 request_id_actual: ContextVar[str] = ContextVar("request_id", default="-")
@@ -50,13 +53,28 @@ def cargar_modelo():
     return mlflow.sklearn.load_model(MODEL_URI)
 
 
+def obtener_run_id():
+    """run_id de MLflow que generó la versión registrada; None si no se puede obtener."""
+    try:
+        return MlflowClient().get_model_version(MODEL_NAME, MODEL_VERSION).run_id
+    except Exception:
+        logger.warning("no se pudo obtener el run_id del modelo", exc_info=True)
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.model = None
+    app.state.run_id = None
     try:
         app.state.model = cargar_modelo()
+        app.state.run_id = obtener_run_id()
         logger.info(
-            "servicio iniciado model=%s model_version=%s", MODEL_NAME, MODEL_VERSION
+            "servicio iniciado model=%s model_version=%s run_id=%s image_version=%s",
+            MODEL_NAME,
+            MODEL_VERSION,
+            app.state.run_id,
+            IMAGE_VERSION,
         )
     except Exception:
         logger.exception(
@@ -112,6 +130,8 @@ def health(request: Request):
         "status": "ok",
         "model": MODEL_NAME,
         "model_version": MODEL_VERSION,
+        "run_id": request.app.state.run_id,
+        "image_version": IMAGE_VERSION,
     }
 
 

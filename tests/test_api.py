@@ -10,6 +10,8 @@ import app.main as api
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setattr(api, "cargar_modelo", lambda: object())
+    monkeypatch.setattr(api, "obtener_run_id", lambda: "run-de-prueba")
+    monkeypatch.setattr(api, "IMAGE_VERSION", "abc1234")
     monkeypatch.setattr(
         api,
         "predict_customer",
@@ -65,7 +67,44 @@ def test_health(client):
         "status": "ok",
         "model": "modelo_abandono_clientes",
         "model_version": "1",
+        "run_id": "run-de-prueba",
+        "image_version": "abc1234",
     }
+
+
+class FakeModelVersion:
+    run_id = "run-desde-mlflow"
+
+
+def test_obtener_run_id_desde_mlflow(monkeypatch):
+    llamadas = []
+
+    class FakeClient:
+        def get_model_version(self, name, version):
+            llamadas.append((name, version))
+            return FakeModelVersion()
+
+    monkeypatch.setattr(api, "MlflowClient", FakeClient)
+
+    assert api.obtener_run_id() == "run-desde-mlflow"
+    assert llamadas == [("modelo_abandono_clientes", "1")]
+
+
+def test_health_sin_run_id_no_rompe_el_arranque(monkeypatch):
+    class ClienteQueFalla:
+        def get_model_version(self, name, version):
+            raise RuntimeError("MLflow no disponible")
+
+    monkeypatch.setattr(api, "cargar_modelo", lambda: object())
+    monkeypatch.setattr(api, "MlflowClient", ClienteQueFalla)
+    monkeypatch.setattr(api, "IMAGE_VERSION", None)
+
+    with TestClient(api.app) as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["run_id"] is None
+    assert response.json()["image_version"] is None
 
 
 def test_predict_valido(client):
