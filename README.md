@@ -1,3 +1,44 @@
+## Entrega final: ejecución con Docker y monitoreo
+
+GitHub Actions ejecuta las pruebas y, si pasan, publica la imagen de la API en GitHub Container Registry (GHCR). Cada imagen se etiqueta con el SHA completo del commit. El ejemplo usa la imagen del commit que incorporó el monitoreo.
+
+### Ejecutar la imagen publicada
+
+Se necesita Docker Engine con el complemento Docker Compose y un token personal de DagsHub con acceso al repositorio `Francopaz62/customer-churn-ml`. La API usa ese token para descargar el modelo registrado en MLflow al arrancar. No guardes el token en el repositorio.
+
+Desde la raíz del proyecto, donde está `compose.yaml`, ejecutá en Bash:
+
+```bash
+export CHURN_IMAGE=ghcr.io/francopaz62/customer-churn-ml:6c1421f0ab306b86906f0bb395072d4fa2e33c87
+
+IFS= read -r -s -p "Token de DagsHub: " DAGSHUB_USER_TOKEN; echo
+export DAGSHUB_USER_TOKEN
+
+sudo docker pull "$CHURN_IMAGE"
+sudo --preserve-env=CHURN_IMAGE,DAGSHUB_USER_TOKEN docker compose up -d --no-build
+```
+
+El token no se muestra mientras lo pegás. Estos comandos usan `sudo`, como en la prueba en Ubuntu sobre WSL 2. Si tu usuario ya puede ejecutar Docker sin `sudo`, omití `sudo` y `--preserve-env=...`.
+
+### Verificar la API y consultar los logs
+
+```bash
+curl -i http://127.0.0.1:8000/health
+```
+
+Cuando el modelo esté cargado, `/health` devuelve `200 OK` con el nombre y la versión del modelo. Para probar `/predict`, usá el ejemplo de la sección anterior en [Swagger](http://127.0.0.1:8000/docs). Una entrada válida devuelve `200`; un JSON vacío (`{}`) devuelve `422`.
+
+```bash
+sudo --preserve-env=CHURN_IMAGE,DAGSHUB_USER_TOKEN docker compose logs --tail=40 api
+```
+
+Para `/health` y `/predict`, el monitoreo registra el método, la ruta, el código HTTP y la duración en milisegundos. No registra el cuerpo de la solicitud. Ejemplo de la prueba local en Ubuntu sobre WSL 2:
+
+```text
+solicitud metodo=POST ruta=/predict estado=422 duracion_ms=16.1
+solicitud metodo=POST ruta=/predict estado=200 duracion_ms=264.1
+```
+
 # Customer Churn ML
 
 Proyecto Integrador — Laboratorio de Minería de Datos (ISTEA, 2do cuatrimestre 2026)
