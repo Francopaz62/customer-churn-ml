@@ -11,6 +11,11 @@ def get_risk_level(probability: float) -> str:
 
 def predict_customer(model, customer_data: dict, model_version: str):
     df = pd.DataFrame([customer_data])
+    # Con TotalCharges nulo u omitido la columna queda como object y el
+    # imputador no la trata como faltante: se fuerza float64 (NaN se imputa).
+    if "TotalCharges" not in df.columns:
+        df["TotalCharges"] = None
+    df = df.astype({"TotalCharges": "float64"})
 
     prediction = model.predict(df)[0]
     probabilities = model.predict_proba(df)[0]
